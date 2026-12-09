@@ -35,6 +35,8 @@ button { font: inherit; font-weight: 650; cursor: pointer; border: 1px solid var
 button:disabled { opacity: .55; cursor: default; }
 .actions { margin-top: 16px; }
 #status { margin: 0; }
+.error { color: light-dark(#b00020, #ff8a80); font-weight: 600; }
+.report { margin-left: 8px; font-weight: 400; color: var(--accent); }
 footer { font-size: .875rem; margin-top: 38px; }
 #results { list-style: none; padding: 0; margin: 0; }
 .result { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 18px; border-top: 1px solid var(--border); }
@@ -67,7 +69,7 @@ footer { font-size: .875rem; margin-top: 38px; }
         <button id="archive" type="button" disabled>Download ZIP</button>
       </div>
     </div>
-    <footer>Created by Mohamed A. Mahmoud, MD @UTSW Thoracic Division</footer>
+    <footer>Created by Mohamed A. Mahmoud, MD @UTSW Thoracic Division<br>Problems? Email <a href="mailto:mohamedatefmohamed.mahmoud@utsouthwestern.edu">mohamedatefmohamed.mahmoud@utsouthwestern.edu</a></footer>
   </main>
   <script>
 (function (global, factory) {
@@ -1489,6 +1491,24 @@ const status = document.querySelector('#status');
 const convert = document.querySelector('#convert');
 const archive = document.querySelector('#archive');
 let outputs = [];
+const CONTACT = 'mohamedatefmohamed.mahmoud@utsouthwestern.edu';
+
+// Shows a visible error and adds a link that opens a pre-filled email.
+// Only the file name, error text and browser are included, never file contents.
+function showError(el, summary, fileName, detail) {
+  el.textContent = summary;
+  el.classList.add('error');
+  const body = 'Hello,\n\nI had a problem with the Markdown Converter.\n\n' +
+    'File: ' + (fileName || 'n/a') + '\nError: ' + detail +
+    '\nBrowser: ' + navigator.userAgent + '\nPage: ' + location.href +
+    '\n\n(File contents are not included. Add anything else that would help.)';
+  const link = document.createElement('a');
+  link.className = 'report';
+  link.textContent = 'Email this problem to the developer';
+  link.href = 'mailto:' + CONTACT + '?subject=' + encodeURIComponent('Markdown Converter problem') +
+    '&body=' + encodeURIComponent(body);
+  el.append(link);
+}
 
 function download(blob, name) {
   const url = URL.createObjectURL(blob);
@@ -1504,6 +1524,7 @@ files.addEventListener('change', () => {
   list.replaceChildren();
   convert.disabled = !files.files.length;
   archive.disabled = true;
+  status.classList.remove('error');
   status.textContent = files.files.length + ' selected';
 });
 
@@ -1548,7 +1569,8 @@ convert.addEventListener('click', async () => {
         ));
         row.append(button);
       } catch (error) {
-        message.textContent = 'Skipped · ' + (error.message || String(error));
+        const detail = error.message || String(error);
+        showError(message, 'Error: could not convert this file. ' + detail, file.name, detail);
       }
     }
     status.textContent = 'Converted ' + outputs.length + ' of ' + batch.length + ' files.';
@@ -1568,7 +1590,7 @@ archive.addEventListener('click', () => {
     const zip = fflate.zipSync(entries);
     download(new Blob([zip], { type: 'application/zip' }), 'Markdown-exports.zip');
   } catch (error) {
-    status.textContent = 'Could not create ZIP. ' + error.message;
+    showError(status, 'Error: could not create the ZIP. ' + error.message, '', error.message);
   }
 });
 
